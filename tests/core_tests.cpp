@@ -3,6 +3,7 @@
 #include <vidui/input_queue.hpp>
 #include <vidui/vidui.hpp>
 #include <vidui/icons.hpp>
+#include <vidui/studio_layout.hpp>
 #include <cstdlib>
 #include <iostream>
 #include <cmath>
@@ -43,5 +44,16 @@ int main(){
     vidui::InputQueue<3> q;vidui::InputEvent ev{};CHECK(q.push({VUI_EVENT_MOVE,1,1}));CHECK(q.push({VUI_EVENT_MOVE,2,3}));CHECK(q.size()==1);
     CHECK(q.push({VUI_EVENT_DOWN,2,3}));CHECK(q.push({VUI_EVENT_UP,2,3}));CHECK(!q.push({VUI_EVENT_TAB,0,0}));CHECK(q.pop(ev)&&ev.x==2&&ev.type==VUI_EVENT_MOVE);CHECK(q.pop(ev)&&ev.type==VUI_EVENT_DOWN);
     vidui::Context wrapped;CHECK(wrapped.add(0,vidui::button({0,0,20,20}),"Button")!=0);
+    for(auto size: {std::pair{1366.f,728.f},std::pair{1366.f,768.f},std::pair{1280.f,720.f},std::pair{1152.f,640.f},std::pair{1920.f,1040.f}}){
+        auto l=vidui::studio::Layout::make(size.first,size.second);
+        CHECK(l.title==42&&l.workspaces==36&&l.status==22);
+        CHECK(l.viewer_w()>500&&l.split()>l.top()+280);
+        CHECK(l.timeline_x()>l.rail&&l.time_end()>l.timeline_x());
+        CHECK(l.tab_x(5)+l.tab_w()<l.w-149);
+        CHECK(l.controls_x()>=l.viewer_x()+123&&l.controls_x()+108<=l.w-l.right-84);
+        auto mapped=l.legacy({60,95,1540,780});
+        CHECK(std::abs(mapped.x-l.rail)<.01f&&std::abs(mapped.y-l.top())<.01f);
+        CHECK(std::abs(mapped.x+mapped.w-l.w)<.01f&&std::abs(mapped.y+mapped.h-l.bottom())<.01f);
+    }
     std::cout<<"PASS: ABI, tree, flex, clipping, input, animation, cache, intervals, virtualization\n";
 }
