@@ -1,0 +1,35 @@
+#include <vidui/vidui.h>
+#include <vidui/algorithms.hpp>
+#include <vidui/input_queue.hpp>
+#include <vidui/vidui.hpp>
+#include <cstdlib>
+#include <iostream>
+#include <cmath>
+#include <cstring>
+#include <vector>
+#define CHECK(x) do {if(!(x)){std::cerr<<"FAIL: "<<#x<<" line "<<__LINE__<<'\n';std::exit(1);}}while(false)
+int main(){
+    auto a=vui_get_api(VUI_ABI_VERSION);CHECK(a&&a->struct_size==sizeof(vui_api));CHECK(vui_get_api(99)==nullptr);CHECK(std::strcmp(a->version,"0.1.0")==0);
+    auto c=a->create();CHECK(c);CHECK(a->viewport(c,100,100)==VUI_OK);
+    vui_style root{};root.rect={0,0,100,60};root.flags=VUI_CLIP;root.layout=VUI_ROW;root.gap=4;root.padding=2;root.background={1,1,1,1};
+    auto r=a->add(c,0,&root);CHECK(r);
+    vui_style child{};child.rect={0,0,20,0};child.flags=VUI_CLICKABLE;child.background={.5f,.5f,.5f,1};child.foreground={1,1,1,1};child.font_size=14;
+    auto x=a->add(c,r,&child);child.flex=1;auto y=a->add(c,r,&child);CHECK(x&&y);
+    CHECK(a->text(c,y,"UTF-8: \xc3\xa9")==VUI_OK);CHECK(a->build(c)==VUI_OK);
+    CHECK(a->hit_test(c,5,5)==x);CHECK(a->hit_test(c,55,5)==y);CHECK(a->hit_test(c,55,70)==0);
+    vui_stats s{};CHECK(a->stats(c,&s)==VUI_OK);auto passes=s.layout_passes;CHECK(a->build(c)==VUI_OK&&a->stats(c,&s)==VUI_OK&&s.layout_passes==passes);
+    CHECK(a->event(c,VUI_EVENT_DOWN,5,5)==0);CHECK(a->event(c,VUI_EVENT_UP,55,5)==0);
+    a->event(c,VUI_EVENT_DOWN,5,5);CHECK(a->event(c,VUI_EVENT_UP,5,5)==x);a->event(c,VUI_EVENT_TAB,0,0);CHECK(a->focus(c)==y);CHECK(a->event(c,VUI_EVENT_ENTER,0,0)==y);
+    CHECK(a->animate(c,x,{0,0,40,0},1)==VUI_OK);CHECK(a->tick(c,0.5f)==VUI_OK);CHECK(a->build(c)==VUI_OK);CHECK(a->hit_test(c,28,5)==x);
+    CHECK(a->tick(c,.5f)==VUI_OK);CHECK(a->build(c)==VUI_OK);CHECK(a->hit_test(c,40,5)==x);CHECK(a->hit_test(c,55,5)==y);
+    root.flags|=VUI_DISABLED;CHECK(a->style(c,r,&root)==VUI_OK);CHECK(a->hit_test(c,5,5)==0);root.flags&=~VUI_DISABLED;CHECK(a->style(c,r,&root)==VUI_OK);
+    CHECK(a->remove(c,r)==VUI_OK);CHECK(a->build(c)==VUI_OK);CHECK(a->command_count(c)==0);CHECK(a->stats(c,&s)==VUI_OK&&s.nodes==0);
+    CHECK(a->remove(c,r)==VUI_INVALID);CHECK(a->viewport(c,-1,2)==VUI_INVALID);CHECK(a->build(nullptr)==VUI_INVALID);
+    a->destroy(c);
+    auto range=vidui::visible_rows(100000,1000,480,24);CHECK(range.begin==39&&range.end==64);CHECK(vidui::visible_rows(10,999,30,10).end==10);
+    vidui::IntervalIndex idx;idx.rebuild({{0,20,1},{5,8,2},{20,40,3},{3,3,4}});std::vector<uint32_t> out;idx.query(7,9,out);CHECK(out.size()==2&&out[0]==1&&out[1]==2);idx.query(20,21,out);CHECK(out.size()==1&&out[0]==3);
+    vidui::InputQueue<3> q;vidui::InputEvent ev{};CHECK(q.push({VUI_EVENT_MOVE,1,1}));CHECK(q.push({VUI_EVENT_MOVE,2,3}));CHECK(q.size()==1);
+    CHECK(q.push({VUI_EVENT_DOWN,2,3}));CHECK(q.push({VUI_EVENT_UP,2,3}));CHECK(!q.push({VUI_EVENT_TAB,0,0}));CHECK(q.pop(ev)&&ev.x==2&&ev.type==VUI_EVENT_MOVE);CHECK(q.pop(ev)&&ev.type==VUI_EVENT_DOWN);
+    vidui::Context wrapped;CHECK(wrapped.add(0,vidui::button({0,0,20,20}),"Button")!=0);
+    std::cout<<"PASS: ABI, tree, flex, clipping, input, animation, cache, intervals, virtualization\n";
+}
