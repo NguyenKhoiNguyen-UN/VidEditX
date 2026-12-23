@@ -1,0 +1,77 @@
+name: VidUI CI and portable release
+on:
+  push:
+    branches: [main, master]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+    inputs:
+      windows_smoke:
+        description: 'Run native D3D11 smoke test; requires a usable desktop or WARP'
+        type: boolean
+        default: false
+permissions:
+  contents: read
+jobs:
+  core-linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure headless core
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DVIDUI_BUILD_DEMO=OFF
+      - name: Build and test
+        run: |
+          cmake --build build --parallel 2
+          ctest --test-dir build --output-on-failure
+          ./build/vidui_benchmark
+  windows-x64:
+    runs-on: windows-2022
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure Windows x64
+        run: cmake -S . -B build -G "Visual Studio 17 2022" -A x64 -DVIDUI_BUILD_DEMO=ON
+      - name: Build Release
+        run: cmake --build build --config Release --parallel 2
+      - name: Run core tests
+        run: ctest --test-dir build -C Release --output-on-failure
+      - name: Run benchmark
+        run: .\build\Release\vidui_benchmark.exe
+      - name: Optional native graphics smoke test
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.windows_smoke }}
+        shell: pwsh
+        run: |
+          $p = Start-Process -FilePath .\build\Release\VidUI-Demo.exe -ArgumentList '--smoke' -Wait -PassThru
+          if ($p.ExitCode -ne 0) { throw "Native smoke test failed: $($p.ExitCode)" }
+      - name: Package portable runtime and SDK
+        shell: pwsh
+        run: |
+          cmake --install build --config Release --prefix package
+          if (!(Test-Path package\VidUI.dll) -or !(Test-Path package\VidUI-Demo.exe)) { throw "Missing release binaries" }
+          Compress-Archive -Path package\* -DestinationPath VidUI-0.1.0-Windows-x64.zip -Force
+          (Get-FileHash VidUI-0.1.0-Windows-x64.zip -Algorithm SHA256).Hash.ToLower() | Out-File VidUI-0.1.0-Windows-x64.zip.sha256 -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: VidUI-0.1.0-Windows-x64
+          path: |
+            VidUI-0.1.0-Windows-x64.zip
+            VidUI-0.1.0-Windows-x64.zip.sha256
+          if-no-files-found: error
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [core-linux, windows-x64]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: VidUI-0.1.0-Windows-x64
+      - name: Publish tagged release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          test "$TAG" = "v0.1.0" || { echo 'Update manifest, workflow and CMake versions before tagging'; exit 1; }
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --verify-tag --generate-notes
+          gh release upload "$TAG" VidUI-0.1.0-Windows-x64.zip VidUI-0.1.0-Windows-x64.zip.sha256 --clobber
