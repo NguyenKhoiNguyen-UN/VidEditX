@@ -11,8 +11,38 @@
   "sdk": "include/vidui/vidui.h",
   "demo": "VidUI-Demo.exe",
   "minimum_os": "Windows 10",
-  "source_build": {"generator": "Visual Studio 17 2022", "cmake_minimum": "3.21", "language": "C++20", "configuration": "Release"},
-  "runtime": {"external_installers": [], "system_graphics": ["D3D11", "DXGI", "Direct2D", "DirectWrite", "WIC", "D3DCompiler"]},
-  "capabilities": ["retained-tree", "absolute-layout", "row-column-layout", "clipping", "input-hit-test", "focus", "rect-animation", "rect-batch", "text-layout-cache", "wic-image-cache", "hardware-or-warp"],
+  "source_build": {
+    "generator": "Visual Studio 17 2022",
+    "cmake_minimum": "3.21",
+    "language": "C++20",
+    "configuration": "Release"
+  },
+  "runtime": {
+    "external_installers": [],
+    "system_graphics": [
+      "D3D11",
+      "DXGI",
+      "Direct2D",
+      "DirectWrite",
+      "WIC",
+      "D3DCompiler",
+      "DWM (demo window only)"
+    ]
+  },
+  "capabilities": [
+    "retained-tree",
+    "absolute-layout",
+    "row-column-layout",
+    "clipping",
+    "input-hit-test",
+    "focus",
+    "rect-animation",
+    "rect-batch",
+    "text-layout-cache",
+    "wic-image-cache",
+    "hardware-or-warp",
+    "vector-icons",
+    "custom-win32-chrome-demo"
+  ],
   "note": "Prototype framework release. Native GPU testing required on Windows. Import/source compilation manager belongs to future VidSetup."
 }

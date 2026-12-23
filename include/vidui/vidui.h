@@ -29,8 +29,19 @@ typedef struct vui_color { float r,g,b,a; } vui_color;
 enum { VUI_OK=0,VUI_INVALID=1,VUI_UNSUPPORTED=2,VUI_FAILED=3 };
 enum { VUI_ABSOLUTE=0,VUI_ROW=1,VUI_COLUMN=2 };
 enum { VUI_HIDDEN=1u, VUI_DISABLED=2u, VUI_CLICKABLE=4u, VUI_CLIP=8u };
-enum { VUI_DRAW_RECT=0,VUI_DRAW_TEXT=1,VUI_DRAW_IMAGE=2 };
+enum { VUI_DRAW_RECT=0,VUI_DRAW_TEXT=1,VUI_DRAW_IMAGE=2,VUI_DRAW_ICON=3 };
 enum { VUI_EVENT_MOVE=0,VUI_EVENT_DOWN=1,VUI_EVENT_UP=2,VUI_EVENT_CANCEL=3,VUI_EVENT_TAB=4,VUI_EVENT_ENTER=5 };
+/* Normalized vector icon IDs. Zero removes the icon. */
+enum {
+ VUI_ICON_NONE=0,VUI_ICON_LOGO,VUI_ICON_HOME,VUI_ICON_MEDIA,VUI_ICON_EDIT,
+ VUI_ICON_MOTION,VUI_ICON_COLOR,VUI_ICON_AUDIO,VUI_ICON_EXPORT,VUI_ICON_FOLDER,
+ VUI_ICON_SETTINGS,VUI_ICON_GRID,VUI_ICON_LIST,VUI_ICON_SEARCH,VUI_ICON_PLUS,
+ VUI_ICON_MORE,VUI_ICON_PLAY,VUI_ICON_PAUSE,VUI_ICON_PREV,VUI_ICON_NEXT,
+ VUI_ICON_MONITOR,VUI_ICON_VOLUME,VUI_ICON_EXPAND,VUI_ICON_CHECK,VUI_ICON_CLOSE,
+ VUI_ICON_MINIMIZE,VUI_ICON_MAXIMIZE,VUI_ICON_RESTORE,VUI_ICON_CURSOR,VUI_ICON_RAZOR,
+ VUI_ICON_SNAP,VUI_ICON_UNDO,VUI_ICON_REDO,VUI_ICON_EYE,VUI_ICON_LOCK,
+ VUI_ICON_CHEVRON,VUI_ICON_SLIDERS,VUI_ICON_CLOCK,VUI_ICON_LINK,VUI_ICON_COUNT
+};
 typedef struct vui_style {
     vui_rect rect;
     vui_color background, foreground, border;
@@ -78,6 +89,9 @@ typedef struct vui_api {
     int (*renderer_present)(vui_renderer*,vui_context*);
     int (*renderer_set_dpi)(vui_renderer*,float);
     uint32_t (*renderer_hardware)(const vui_renderer*);
+    /* Additive ABI-1 extension: check struct_size before accessing. For an
+       icon command, source.x is the icon ID; source.y is reserved. */
+    int (*set_icon)(vui_context*,vui_id,uint32_t);
 } vui_api;
 VUI_API const vui_api* vui_get_api(uint32_t abi_version);
 #ifdef __cplusplus

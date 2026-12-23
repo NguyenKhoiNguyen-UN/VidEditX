@@ -10,6 +10,8 @@
 #include <wincodec.h>
 #include <wrl/client.h>
 #include "../core/internal.hpp"
+#include <vidui/icons.hpp>
+#include <array>
 #include <unordered_map>
 #include <stdexcept>
 #include <cstring>
@@ -32,9 +34,10 @@ struct vui_renderer {
     ComPtr<ID2D1SolidColorBrush> brush;ComPtr<IDWriteFactory> dw;ComPtr<IWICImagingFactory> wic;
     std::unordered_map<int,ComPtr<IDWriteTextFormat>> formats;
     std::unordered_map<std::wstring,ComPtr<IDWriteTextLayout>> layouts;
+    std::array<ComPtr<ID2D1PathGeometry>,VUI_ICON_COUNT> icon_cache{};
     std::unordered_map<std::wstring,CachedImage> images;uint64_t image_bytes{};
     std::vector<Vertex> vertices;bool drawing2d=false;
-    ~vui_renderer(){if(drawing2d&&d2)d2->EndDraw();if(ctx)ctx->ClearState();images.clear();layouts.clear();formats.clear();wic.Reset();dw.Reset();brush.Reset();target.Reset();d2.Reset();d2device.Reset();d2factory.Reset();rtv.Reset();swap.Reset();ctx.Reset();dev.Reset();if(com_initialized)CoUninitialize();}
+    ~vui_renderer(){if(drawing2d&&d2)d2->EndDraw();if(ctx)ctx->ClearState();images.clear();for(auto& icon:icon_cache)icon.Reset();layouts.clear();formats.clear();wic.Reset();dw.Reset();brush.Reset();target.Reset();d2.Reset();d2device.Reset();d2factory.Reset();rtv.Reset();swap.Reset();ctx.Reset();dev.Reset();if(com_initialized)CoUninitialize();}
     void setup(HWND window,uint32_t w,uint32_t h){
         hwnd=window;width=w;height=h;vertices.reserve(vertex_cap);
         HRESULT cr=CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED);com_initialized=SUCCEEDED(cr);if(FAILED(cr)&&cr!=RPC_E_CHANGED_MODE)check(cr);
@@ -95,12 +98,35 @@ struct vui_renderer {
         CachedImage result{};auto prop=D2D1::BitmapProperties1(D2D1_BITMAP_OPTIONS_NONE,D2D1::PixelFormat(DXGI_FORMAT_B8G8R8A8_UNORM,D2D1_ALPHA_MODE_PREMULTIPLIED),96,96);
         check(d2->CreateBitmapFromWicBitmap(cv.Get(),&prop,&result.bitmap));result.bytes=bytes;auto ptr=result.bitmap.Get();image_bytes+=bytes;images.emplace(std::move(path),std::move(result));return ptr;
     }
+    ID2D1PathGeometry* icon_geometry(uint32_t id){
+        if(id==VUI_ICON_NONE||id>=VUI_ICON_COUNT)return nullptr;
+        auto& result=icon_cache[id];if(result)return result.Get();
+        auto path=vidui::icon_path(id);if(path.empty())return nullptr;
+        ComPtr<ID2D1PathGeometry> geometry;check(static_cast<ID2D1Factory*>(d2factory.Get())->CreatePathGeometry(&geometry));
+        ComPtr<ID2D1GeometrySink> sink;check(geometry->Open(&sink));bool in_figure=false;
+        for(auto point:path){
+            if(point.x<0){if(in_figure)sink->EndFigure(D2D1_FIGURE_END_OPEN);in_figure=false;continue;}
+            auto p=D2D1::Point2F(point.x,point.y);
+            if(!in_figure){sink->BeginFigure(p,D2D1_FIGURE_BEGIN_HOLLOW);in_figure=true;}else sink->AddLine(p);
+        }
+        if(in_figure)sink->EndFigure(D2D1_FIGURE_END_OPEN);check(sink->Close());
+        result=std::move(geometry);return result.Get();
+    }
+    void draw_icon(const vui_command& c){
+        auto geometry=icon_geometry(static_cast<uint32_t>(c.source.x));if(!geometry)return;
+        float size=std::min(c.rect.w,c.rect.h),factor=size/20.f;
+        D2D1_MATRIX_3X2_F previous{};d2->GetTransform(&previous);
+        auto transform=D2D1::Matrix3x2F::Scale(factor,factor)*
+            D2D1::Matrix3x2F::Translation(c.rect.x+(c.rect.w-size)*.5f,c.rect.y+(c.rect.h-size)*.5f);
+        d2->SetTransform(transform);brush->SetColor(dc(c.color));d2->DrawGeometry(geometry,brush.Get(),1.5f);d2->SetTransform(previous);
+    }
     void frame(vui_context* scene){
         check(build_scene(scene)==VUI_OK?S_OK:E_FAIL);float clear[]={.06f,.067f,.08f,1};ctx->ClearRenderTargetView(rtv.Get(),clear);
         for(const auto& c:scene->commands){
             if(c.type==VUI_DRAW_RECT){solid(intersect(c.rect,c.clip),c.color);continue;}
             begin2d();auto clip=dr(c.clip);d2->PushAxisAlignedClip(clip,D2D1_ANTIALIAS_MODE_ALIASED);
             try{if(c.type==VUI_DRAW_TEXT){brush->SetColor(dc(c.color));d2->DrawTextLayout(D2D1::Point2F(c.rect.x,c.rect.y),layout(c),brush.Get(),D2D1_DRAW_TEXT_OPTIONS_CLIP);}
+                else if(c.type==VUI_DRAW_ICON){draw_icon(c);}
                 else if(c.type==VUI_DRAW_IMAGE){if(auto bmp=bitmap(c.text)){auto dest=dr(c.rect),source=dr(c.source);d2->DrawBitmap(bmp,&dest,1.f,D2D1_INTERPOLATION_MODE_LINEAR,empty(c.source)?nullptr:&source,nullptr);}}
             }catch(...){d2->PopAxisAlignedClip();end2d();throw;}
             d2->PopAxisAlignedClip();

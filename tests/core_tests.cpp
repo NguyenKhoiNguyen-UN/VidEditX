@@ -2,6 +2,7 @@
 #include <vidui/algorithms.hpp>
 #include <vidui/input_queue.hpp>
 #include <vidui/vidui.hpp>
+#include <vidui/icons.hpp>
 #include <cstdlib>
 #include <iostream>
 #include <cmath>
@@ -32,6 +33,10 @@ int main(){
     CHECK(found);
     size_t before=a->command_count(c);a->event(c,VUI_EVENT_DOWN,4,4);CHECK(a->build(c)==VUI_OK);CHECK(a->command_count(c)==before);
     a->event(c,VUI_EVENT_TAB,0,0);CHECK(a->build(c)==VUI_OK);CHECK(a->command_count(c)==before+1);
+    for(uint32_t icon=1;icon<VUI_ICON_COUNT;++icon){CHECK(!vidui::icon_path(icon).empty());for(auto pt:vidui::icon_path(icon))CHECK((pt.x==-1&&pt.y==-1)||(pt.x>=0&&pt.x<=20&&pt.y>=0&&pt.y<=20));}
+    CHECK(a->set_icon(c,compact_id,VUI_ICON_EXPORT)==VUI_OK);CHECK(a->build(c)==VUI_OK);
+    bool icon_found=false;for(size_t i=0;i<a->command_count(c);++i){vui_command cmd{};CHECK(a->command(c,i,&cmd)==VUI_OK);if(cmd.type==VUI_DRAW_ICON){icon_found=true;CHECK(cmd.source.x==static_cast<float>(VUI_ICON_EXPORT));}}
+    CHECK(icon_found);CHECK(a->set_icon(c,compact_id,VUI_ICON_COUNT)==VUI_INVALID);CHECK(a->set_icon(c,compact_id,VUI_ICON_NONE)==VUI_OK);
     a->destroy(c);
     auto range=vidui::visible_rows(100000,1000,480,24);CHECK(range.begin==39&&range.end==64);CHECK(vidui::visible_rows(10,999,30,10).end==10);
     vidui::IntervalIndex idx;idx.rebuild({{0,20,1},{5,8,2},{20,40,3},{3,3,4}});std::vector<uint32_t> out;idx.query(7,9,out);CHECK(out.size()==2&&out[0]==1&&out[1]==2);idx.query(20,21,out);CHECK(out.size()==1&&out[0]==3);

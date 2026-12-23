@@ -21,6 +21,7 @@ void paint(vui_context& c,Visit v,std::vector<Visit>& work){
         ++c.stats.visible;if(n.interactive)c.hits.push_back(v.id);
         emit(c,VUI_DRAW_RECT,r,v.clip,n.style.background);
         if(!n.image.empty())emit(c,VUI_DRAW_IMAGE,r,v.clip,{1,1,1,1},0,n.image.c_str(),n.source);
+        if(n.icon!=VUI_ICON_NONE)emit(c,VUI_DRAW_ICON,r,v.clip,n.style.foreground,0,nullptr,{static_cast<float>(n.icon),0,0,0});
         if(!n.text.empty()){
             const float font=std::max(1.f,n.style.font_size);
             const float px=std::min(n.style.padding,std::max(0.f,(r.w-1.f)*.5f));
@@ -84,6 +85,7 @@ vui_id event(vui_context*c,uint32_t e,float x,float y) noexcept{
 vui_id focus(const vui_context*c) noexcept{return c?c->focused:0;}
 int animate(vui_context*c,vui_id id,vui_rect r,float seconds) noexcept{return guarded([&]{if(!valid(c,id)||!finite(r)||!std::isfinite(seconds)||seconds<=0)return VUI_INVALID;std::erase_if(c->animations,[&](auto a){return a.id==id;});c->animations.push_back({id,c->nodes[id].style.rect,r,0,seconds});return VUI_OK;});}
 int tick(vui_context*c,float delta) noexcept{if(!c||!std::isfinite(delta)||delta<0)return VUI_INVALID;for(auto& a:c->animations){if(!valid(c,a.id))continue;a.elapsed=std::min(a.duration,a.elapsed+delta);float t=vidui::ease(a.elapsed/a.duration);auto f=[t](float x,float y){return x+(y-x)*t;};c->nodes[a.id].style.rect={f(a.from.x,a.to.x),f(a.from.y,a.to.y),f(a.from.w,a.to.w),f(a.from.h,a.to.h)};invalidate(c);}std::erase_if(c->animations,[&](auto a){return !valid(c,a.id)||a.elapsed>=a.duration;});return VUI_OK;}
+int set_icon(vui_context*c,vui_id id,uint32_t icon) noexcept{if(!valid(c,id)||icon>=VUI_ICON_COUNT)return VUI_INVALID;if(c->nodes[id].icon!=icon){c->nodes[id].icon=icon;invalidate(c);}return VUI_OK;}
 int stats(const vui_context*c,vui_stats*s) noexcept{if(!c||!s)return VUI_INVALID;*s=c->stats;return VUI_OK;}
 }
 int build_scene(vui_context* c){return guarded([&]{if(!c)return VUI_INVALID;if(!c->dirty)return VUI_OK;c->commands.clear();c->hits.clear();c->stats.visible=0;std::vector<Visit> work;work.reserve(64);
@@ -92,6 +94,6 @@ int build_scene(vui_context* c){return guarded([&]{if(!c)return VUI_INVALID;if(!
     c->stats.commands=static_cast<uint32_t>(c->commands.size());++c->stats.layout_passes;++c->stats.paint_passes;c->dirty=false;return VUI_OK;
 });}
 extern "C" VUI_API const vui_api* vui_get_api(uint32_t v){
-    static const vui_api api{VUI_ABI_VERSION,sizeof(vui_api),VUI_VERSION,create,destroy,add,remove,style,text,image,viewport,build_scene,command_count,command,hit,event,focus,animate,tick,stats,native_create,native_destroy,native_resize,native_present,native_dpi,native_hardware};
+    static const vui_api api{VUI_ABI_VERSION,sizeof(vui_api),VUI_VERSION,create,destroy,add,remove,style,text,image,viewport,build_scene,command_count,command,hit,event,focus,animate,tick,stats,native_create,native_destroy,native_resize,native_present,native_dpi,native_hardware,set_icon};
     return v==VUI_ABI_VERSION?&api:nullptr;
 }

@@ -9,6 +9,7 @@
 struct Node {
     vui_id parent{}; std::vector<vui_id> children; vui_style style{};
     vui_rect absolute{},clip{},source{}; std::string text,image;
+    uint32_t icon{};
     bool live=true, interactive=false;
 };
 struct Animation {vui_id id;vui_rect from,to;float elapsed,duration;};
