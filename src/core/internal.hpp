@@ -19,6 +19,7 @@ struct vui_context {
     std::vector<Animation> animations;
     vui_rect viewport{0,0,1,1};
     vui_id pressed{},focused{};
+    bool focus_visible=false;
     bool dirty=true;
     vui_stats stats{};
 };

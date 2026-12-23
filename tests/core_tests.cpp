@@ -25,6 +25,13 @@ int main(){
     root.flags|=VUI_DISABLED;CHECK(a->style(c,r,&root)==VUI_OK);CHECK(a->hit_test(c,5,5)==0);root.flags&=~VUI_DISABLED;CHECK(a->style(c,r,&root)==VUI_OK);
     CHECK(a->remove(c,r)==VUI_OK);CHECK(a->build(c)==VUI_OK);CHECK(a->command_count(c)==0);CHECK(a->stats(c,&s)==VUI_OK&&s.nodes==0);
     CHECK(a->remove(c,r)==VUI_INVALID);CHECK(a->viewport(c,-1,2)==VUI_INVALID);CHECK(a->build(nullptr)==VUI_INVALID);
+    // Compact timeline labels: horizontal padding must not collapse a 15px line.
+    vui_style compact{};compact.rect={0,0,80,15};compact.padding=8;compact.font_size=10;compact.foreground={1,1,1,1};compact.flags=VUI_CLICKABLE|VUI_CLIP;
+    auto compact_id=a->add(c,0,&compact);CHECK(compact_id);CHECK(a->text(c,compact_id,"Clip name")==VUI_OK);CHECK(a->build(c)==VUI_OK);
+    bool found=false;for(size_t i=0;i<a->command_count(c);++i){vui_command cmd{};CHECK(a->command(c,i,&cmd)==VUI_OK);if(cmd.type==VUI_DRAW_TEXT){found=true;CHECK(cmd.rect.h>=14.f);}}
+    CHECK(found);
+    size_t before=a->command_count(c);a->event(c,VUI_EVENT_DOWN,4,4);CHECK(a->build(c)==VUI_OK);CHECK(a->command_count(c)==before);
+    a->event(c,VUI_EVENT_TAB,0,0);CHECK(a->build(c)==VUI_OK);CHECK(a->command_count(c)==before+1);
     a->destroy(c);
     auto range=vidui::visible_rows(100000,1000,480,24);CHECK(range.begin==39&&range.end==64);CHECK(vidui::visible_rows(10,999,30,10).end==10);
     vidui::IntervalIndex idx;idx.rebuild({{0,20,1},{5,8,2},{20,40,3},{3,3,4}});std::vector<uint32_t> out;idx.query(7,9,out);CHECK(out.size()==2&&out[0]==1&&out[1]==2);idx.query(20,21,out);CHECK(out.size()==1&&out[0]==3);

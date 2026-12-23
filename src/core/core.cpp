@@ -21,10 +21,16 @@ void paint(vui_context& c,Visit v,std::vector<Visit>& work){
         ++c.stats.visible;if(n.interactive)c.hits.push_back(v.id);
         emit(c,VUI_DRAW_RECT,r,v.clip,n.style.background);
         if(!n.image.empty())emit(c,VUI_DRAW_IMAGE,r,v.clip,{1,1,1,1},0,n.image.c_str(),n.source);
-        if(!n.text.empty())emit(c,VUI_DRAW_TEXT,{r.x+n.style.padding,r.y+n.style.padding,std::max(0.f,r.w-2*n.style.padding),std::max(0.f,r.h-2*n.style.padding)},intersect(r,v.clip),n.style.foreground,std::max(1.f,n.style.font_size),n.text.c_str());
+        if(!n.text.empty()){
+            const float font=std::max(1.f,n.style.font_size);
+            const float px=std::min(n.style.padding,std::max(0.f,(r.w-1.f)*.5f));
+            // Compact labels retain enough vertical room for the glyph line.
+            const float py=std::min(n.style.padding,std::max(0.f,(r.h-font*1.4f)*.5f));
+            emit(c,VUI_DRAW_TEXT,{r.x+px,r.y+py,std::max(0.f,r.w-2*px),std::max(0.f,r.h-2*py)},intersect(r,v.clip),n.style.foreground,font,n.text.c_str());
+        }
         float b=std::min(n.style.border_width,std::min(r.w,r.h)/2);
         if(b>0){auto col=n.style.border;emit(c,0,{r.x,r.y,r.w,b},v.clip,col);emit(c,0,{r.x,r.y+r.h-b,r.w,b},v.clip,col);emit(c,0,{r.x,r.y+b,b,std::max(0.f,r.h-2*b)},v.clip,col);emit(c,0,{r.x+r.w-b,r.y+b,b,std::max(0.f,r.h-2*b)},v.clip,col);}
-        if(c.focused==v.id){emit(c,0,{r.x,r.y,r.w,2},v.clip,{.78f,.96f,.43f,1});}
+        if(c.focus_visible&&c.focused==v.id){emit(c,0,{r.x,r.y,r.w,2},v.clip,{.78f,.96f,.43f,1});}
     }
     auto clip=(n.style.flags&VUI_CLIP)?vis:v.clip;if(empty(clip))return;
     auto p=n.style.padding,g=n.style.gap;auto inner=vui_rect{r.x+p,r.y+p,std::max(0.f,r.w-2*p),std::max(0.f,r.h-2*p)};
@@ -68,10 +74,10 @@ vui_id event(vui_context*c,uint32_t e,float x,float y) noexcept{
     if(!c||build_scene(c)!=VUI_OK)return 0;
     auto h=hit(c,x,y);
     if(e==VUI_EVENT_MOVE)return h;
-    if(e==VUI_EVENT_DOWN){c->pressed=h;c->focused=h;invalidate(c);}
+    if(e==VUI_EVENT_DOWN){c->pressed=h;c->focused=h;c->focus_visible=false;invalidate(c);}
     if(e==VUI_EVENT_UP){auto p=c->pressed;c->pressed=0;return p&&p==h?p:0;}
     if(e==VUI_EVENT_CANCEL)c->pressed=0;
-    if(e==VUI_EVENT_TAB){auto& a=c->hits;if(a.empty())c->focused=0;else{auto it=std::find(a.begin(),a.end(),c->focused);c->focused=it==a.end()||++it==a.end()?a.front():*it;}invalidate(c);}
+    if(e==VUI_EVENT_TAB){c->focus_visible=true;auto& a=c->hits;if(a.empty())c->focused=0;else{auto it=std::find(a.begin(),a.end(),c->focused);c->focused=it==a.end()||++it==a.end()?a.front():*it;}invalidate(c);}
     if(e==VUI_EVENT_ENTER&&std::find(c->hits.begin(),c->hits.end(),c->focused)!=c->hits.end())return c->focused;
     return 0;
 }
