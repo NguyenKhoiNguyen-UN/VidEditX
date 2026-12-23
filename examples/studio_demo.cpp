@@ -23,12 +23,12 @@ const vui_api* api=vui_get_api(VUI_ABI_VERSION);
 vui_context* scene{};vui_renderer* renderer{};
 vidui::studio::Layout layout;bool legacy=false;bool playing=false,dirty=true;int active_clip=0,active_tab=1;
 float playhead=735.f;vui_id play_id{},head_id{},preview_id{},time_id{},track_bg{},status_id{};
-std::array<vui_id,6> tabs{};std::array<vui_id,6> media{};std::unordered_map<vui_id,vui_style> styles;
+std::array<vui_id,6> tabs{};std::array<vui_id,5> rail_buttons{};std::array<vui_id,6> media{};std::unordered_map<vui_id,vui_style> styles;
 std::string image_path;
 std::unordered_map<vui_id,int> image_variants;
 vui_id export_id{},min_id{},max_id{},close_id{},max_icon_id{},play_icon_id{};
 HWND host_window{};
-vui_id hover_chrome_id{};bool tracking_mouse=false;
+vui_id hover_chrome_id{},hover_nav_id{};bool tracking_mouse=false;
 void apply_style(vui_id id){api->style(scene,id,&styles.at(id));}
 void refresh_view();
 vui_color color(unsigned h,float a=1){return {float((h>>16)&255)/255,float((h>>8)&255)/255,float(h&255)/255,a};}
@@ -37,6 +37,12 @@ vui_id node(float x,float y,float w,float h,unsigned fill=0,unsigned edge=0,cons
     vui_style s{};s.rect={x,y,w,h};s.background=color(fill,fill?1.f:0.f);s.foreground=color(fg);s.border=color(edge,edge?1.f:0.f);s.border_width=edge?1.f:0.f;s.font_size=t?std::max(font+1.f,12.f):font;s.padding=t?std::min(4.f,std::max(1.f,w/8.f)):0.f;s.flags=VUI_CLIP|(clickable?VUI_CLICKABLE:0);if(legacy){s.rect=layout.legacy(s.rect);s.font_size=t?std::min(s.font_size,14.f):s.font_size;s.padding=std::min(s.padding,4.f);} auto id=api->add(scene,parent,&s);if(id){styles[id]=s;if(t)api->text(scene,id,t);}return id;
 }
 void label(float x,float y,float w,float h,const char* t,float size=13,unsigned c=white){node(x,y,w,h,0,0,t,size,c);}
+void styled_label(float x,float y,float w,float h,const char* text,float size,unsigned fg,bool center=false,bool bold=false){
+    auto id=node(x,y,w,h,0,0,text,size,fg);if(!id)return;
+    auto& st=styles.at(id);st.font_size=size;st.padding=0;
+    if(center)st.flags|=VUI_TEXT_CENTER;if(bold)st.flags|=VUI_TEXT_BOLD;apply_style(id);
+}
+constexpr int rail_workspaces[]={1,0,2,4,3};
 vui_id icon_node(float x,float y,float size,uint32_t glyph,unsigned fg=muted){
     auto id=node(x,y,size,size,0,0,nullptr,13,fg);if(id){auto r=styles.at(id).rect;const float d=std::min(r.w,r.h);styles.at(id).rect={r.x+(r.w-d)/2,r.y+(r.h-d)/2,d,d};apply_style(id);api->set_icon(scene,id,glyph);}return id;
 }
@@ -74,31 +80,40 @@ void build(){
     legacy=false;
     const auto& l=layout;const float W=l.w,H=l.h,R=l.rail,T=l.top(),B=l.bottom();
     node(0,0,W,H,bg);node(0,0,W,l.title,0x111318);line(0,l.title-1,W,1);
-    icon_node(12,9,24,VUI_ICON_LOGO,accent);label(39,0,103,l.title,"VidEditX",16);
+    icon_node(14,6,30,VUI_ICON_LOGO,accent);styled_label(46,0,85,l.title,"VidEditX",15,white,false,true);
+    line(133,10,1,l.title-20,border);
     const char* menus[]={"File","Edit","View","Window","Help"};
-    float mx=145;for(int i=0;i<5;++i){float mw=i==3?62:41;label(mx,0,mw,l.title,menus[i],11,muted);mx+=mw;}
-    const float ex=W-212;
-    if(W>=1150){label(mx+20,2,200,22,"Coastal Passage",13);label(mx+20,23,200,17,"Sequence 01",10,muted);}
-    if(W>=1270){node(ex-124,19,5,5,accent);label(ex-115,0,112,l.title,"Demo ready",11,muted);}
-    export_id=node(ex,6,106,30,accent,0,nullptr,12,bg,true);icon_node(ex+10,13,17,VUI_ICON_EXPORT,bg);label(ex+33,6,70,30,"Export",12,bg);
+    const float widths[]={39,39,43,60,40};
+    float mx=143;for(int i=0;i<5;++i){styled_label(mx,0,widths[i],l.title,menus[i],12,muted,true);mx+=widths[i];}
+    const float ex=l.export_x();
+    styled_label(l.project_x(),3,l.project_w(),20,"Coastal Passage",14,white,true,true);
+    styled_label(l.project_x(),23,l.project_w(),15,"Sequence 01",10,muted,true);
+    if(W>=1270){node(ex-116,19,5,5,accent);styled_label(ex-105,0,96,l.title,"Demo ready",11,muted);}
+    export_id=node(ex,6,98,30,accent,0,nullptr,12,bg,true);icon_node(ex+10,13,17,VUI_ICON_EXPORT,bg);styled_label(ex+35,6,58,30,"Export",12,bg,false,true);
+    line(W-106,9,1,l.title-18,border);
     min_id=icon_button(W-102,0,34,l.title,VUI_ICON_MINIMIZE,0x111318,muted);
     max_id=icon_button(W-68,0,34,l.title,host_window&&IsZoomed(host_window)?VUI_ICON_RESTORE:VUI_ICON_MAXIMIZE,0x111318,muted,true,&max_icon_id);
     close_id=icon_button(W-34,0,34,l.title,VUI_ICON_CLOSE,0x111318,muted);
     node(0,l.title,W,l.workspaces,0x1a1d23);line(0,T-1,W,1);
+    node(0,l.title,R,l.workspaces,0x14171c);line(R-1,l.title,1,l.workspaces,border);
     const char* tab_names[]={"Media","Edit","Motion","Color","Audio","Deliver"};
     const uint32_t tab_icons[]={VUI_ICON_MEDIA,VUI_ICON_EDIT,VUI_ICON_MOTION,VUI_ICON_COLOR,VUI_ICON_AUDIO,VUI_ICON_EXPORT};
-    icon_node(14,l.title+9,18,VUI_ICON_HOME,muted);
-    for(int i=0;i<6;++i){float x=l.tab_x(i),tw=l.tab_w();unsigned fg=i==active_tab?accent:muted;
-        tabs[i]=node(x,l.title+3,tw,30,i==active_tab?selected:0x1a1d23,0,nullptr,13,fg,true);
-        icon_node(x+9,l.title+10,16,tab_icons[i],fg);label(x+30,l.title+3,tw-32,30,tab_names[i],12,fg);
-        if(i==active_tab)line(x,l.title+32,tw,2,accent);
+    icon_node((R-18)/2,l.title+9,18,VUI_ICON_HOME,muted);
+    for(int i=0;i<6;++i){float x=l.tab_x(i),tw=l.tab_w();bool sel=i==active_tab;unsigned fg=sel?accent:muted;
+        tabs[i]=node(x,l.title+4,tw,28,sel?0x2b3425:0x1a1d23,0,nullptr,13,fg,true);
+        icon_node(x+10,l.title+10,16,tab_icons[i],fg);styled_label(x+32,l.title+4,tw-34,28,tab_names[i],12,sel?white:muted,false,sel);
+        if(sel)line(x,l.title+32,tw,2,accent);
     }
-    label(W-149,l.title+3,66,30,"Layout",11,muted);icon_node(W-80,l.title+10,16,VUI_ICON_GRID);icon_node(W-54,l.title+10,16,VUI_ICON_SLIDERS);icon_node(W-28,l.title+10,16,VUI_ICON_EXPAND);
-    node(0,T,R,B-T,0x12151a);const char* side[]={"Media","Bins","FX","Audio","Scopes"};
+    styled_label(W-148,l.title+3,60,30,"Layout",11,muted,true);line(W-85,l.title+8,1,20,border);icon_node(W-76,l.title+10,16,VUI_ICON_GRID);icon_node(W-50,l.title+10,16,VUI_ICON_SLIDERS);icon_node(W-24,l.title+10,16,VUI_ICON_EXPAND);
+    node(0,T,R,B-T,0x12151a);line(R-1,T,1,B-T,border);
+    const char* side[]={"Media","Bins","Effects","Audio","Scopes"};
     const uint32_t rail_icons[]={VUI_ICON_MEDIA,VUI_ICON_FOLDER,VUI_ICON_MOTION,VUI_ICON_AUDIO,VUI_ICON_COLOR};
-    for(int i=0;i<5;++i){float y=T+8+i*50.f;bool sel=(active_tab==0&&i==1)||(active_tab==1&&i==0)||(active_tab==2&&i==2)||(active_tab==3&&i==4)||(active_tab==4&&i==3);
-        unsigned fg=sel?accent:muted;node(3,y,R-6,46,sel?selected:0x15181d);icon_node((R-18)/2,y+4,18,rail_icons[i],fg);label(2,y+23,R-4,21,side[i],10,fg);}
-    icon_node((R-18)/2,B-47,18,VUI_ICON_SETTINGS);label(1,B-27,R-2,25,"Setup",10,muted);
+    for(int i=0;i<5;++i){float y=l.rail_y(i);bool sel=active_tab==rail_workspaces[i];unsigned fg=sel?accent:muted;
+        rail_buttons[i]=node(4,y,R-8,46,sel?0x293526:0x12151a,0,nullptr,12,fg,true);
+        if(sel)line(4,y,2,46,accent);
+        icon_node((R-18)/2,y+5,18,rail_icons[i],fg);styled_label(2,y+25,R-4,17,side[i],10,fg,true,sel);
+    }
+    icon_node((R-18)/2,B-42,18,VUI_ICON_SETTINGS);styled_label(1,B-22,R-2,17,"Settings",10,muted,true);
     if(active_tab!=1){
         legacy=true;
         switch(active_tab){case 0:workspace_media();break;case 2:workspace_motion();break;case 3:workspace_color();break;case 4:workspace_audio();break;case 5:workspace_deliver();break;}
@@ -293,7 +308,7 @@ void refresh_view(){
     if(scene)api->destroy(scene);
     scene=api->create();
     if(!scene)return;
-    styles.clear();image_variants.clear();tabs.fill(0);media.fill(0);play_id=head_id=preview_id=time_id=track_bg=status_id=export_id=min_id=max_id=close_id=max_icon_id=play_icon_id=hover_chrome_id=0;
+    styles.clear();image_variants.clear();tabs.fill(0);rail_buttons.fill(0);media.fill(0);play_id=head_id=preview_id=time_id=track_bg=status_id=export_id=min_id=max_id=close_id=max_icon_id=play_icon_id=hover_chrome_id=hover_nav_id=0;
     api->viewport(scene,layout.w,layout.h);
     build();
     if(active_tab==1)change_time(playhead);
@@ -306,6 +321,7 @@ void action(vui_id id,float x,float y){
     if(id&&id==close_id){if(host_window)PostMessageW(host_window,WM_CLOSE,0,0);return;}
     if(id&&id==export_id){active_tab=5;refresh_view();return;}
     if(id&&id==play_id){playing=!playing;if(play_icon_id)api->set_icon(scene,play_icon_id,playing?VUI_ICON_PAUSE:VUI_ICON_PLAY);dirty=true;}
+    for(int i=0;i<5;++i)if(id&&id==rail_buttons[i]){if(active_tab!=rail_workspaces[i]){active_tab=rail_workspaces[i];refresh_view();}return;}
     for(int i=0;i<6;++i){
         if(id&&id==tabs[i]){if(active_tab!=i){active_tab=i;refresh_view();}return;}
         if(id&&id==media[i]){active_clip=i;for(int j=0;j<6;++j)if(media[j])update_style(media[j],raised,j==i?accent:border,white);if(preview_id)photo(preview_id,i);dirty=true;return;}
@@ -320,6 +336,16 @@ void resize(HWND hwnd,uint32_t w,uint32_t h){if(!renderer||!w||!h)return;
 }
 void update_chrome_hover(vui_id id){
     if(!scene)return;
+    auto nav_fill=[&](vui_id item,bool hover)->unsigned{
+        for(int i=0;i<6;++i)if(item==tabs[i])return i==active_tab?0x2b3425:hover?0x252a32:0x1a1d23;
+        for(int i=0;i<5;++i)if(item==rail_buttons[i])return active_tab==rail_workspaces[i]?0x293526:hover?0x22262d:0x12151a;
+        return 0;
+    };
+    vui_id next=id&&nav_fill(id,false)?id:0;
+    if(next!=hover_nav_id){
+        if(hover_nav_id){styles.at(hover_nav_id).background=color(nav_fill(hover_nav_id,false));apply_style(hover_nav_id);}
+        hover_nav_id=next;if(next){styles.at(next).background=color(nav_fill(next,true));apply_style(next);}dirty=true;
+    }
     if(id!=min_id&&id!=max_id&&id!=close_id)id=0;
     if(id==hover_chrome_id)return;
     if(hover_chrome_id)update_style(hover_chrome_id,0x111318,0,muted);
@@ -333,7 +359,7 @@ LRESULT CALLBACK proc(HWND hwnd,UINT msg,WPARAM wp,LPARAM lp){
     case WM_NCCALCSIZE: return 0; // render the complete frame in the client area
     case WM_NCHITTEST:
         // Only the center of the header drags; menu/export/window buttons stay client.
-        return vidui::win32::hit_test(hwnd,lp,1.f,1.f,{365,0,std::max(0.f,layout.w-730),layout.title});
+        return vidui::win32::hit_test(hwnd,lp,1.f,1.f,{365,0,std::max(0.f,layout.export_x()-125-365),layout.title});
     case WM_SIZE: if(wp!=SIZE_MINIMIZED)resize(hwnd,LOWORD(lp),HIWORD(lp));return 0;
     case WM_GETMINMAXINFO:vidui::win32::minmax(hwnd,*reinterpret_cast<MINMAXINFO*>(lp),1152,640);return 0;
     case WM_ERASEBKGND:return 1;

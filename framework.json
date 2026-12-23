@@ -42,7 +42,9 @@
     "wic-image-cache",
     "hardware-or-warp",
     "vector-icons",
-    "custom-win32-chrome-demo"
+    "custom-win32-chrome-demo",
+    "centered-text",
+    "semibold-text"
   ],
   "note": "Prototype framework release. Native GPU testing required on Windows. Import/source compilation manager belongs to future VidSetup."
 }

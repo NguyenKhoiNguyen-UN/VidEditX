@@ -28,7 +28,7 @@ typedef struct vui_rect { float x,y,w,h; } vui_rect;
 typedef struct vui_color { float r,g,b,a; } vui_color;
 enum { VUI_OK=0,VUI_INVALID=1,VUI_UNSUPPORTED=2,VUI_FAILED=3 };
 enum { VUI_ABSOLUTE=0,VUI_ROW=1,VUI_COLUMN=2 };
-enum { VUI_HIDDEN=1u, VUI_DISABLED=2u, VUI_CLICKABLE=4u, VUI_CLIP=8u };
+enum { VUI_HIDDEN=1u, VUI_DISABLED=2u, VUI_CLICKABLE=4u, VUI_CLIP=8u, VUI_TEXT_CENTER=16u, VUI_TEXT_BOLD=32u };
 enum { VUI_DRAW_RECT=0,VUI_DRAW_TEXT=1,VUI_DRAW_IMAGE=2,VUI_DRAW_ICON=3 };
 enum { VUI_EVENT_MOVE=0,VUI_EVENT_DOWN=1,VUI_EVENT_UP=2,VUI_EVENT_CANCEL=3,VUI_EVENT_TAB=4,VUI_EVENT_ENTER=5 };
 /* Normalized vector icon IDs. Zero removes the icon. */
@@ -48,6 +48,7 @@ typedef struct vui_style {
     float border_width, font_size, padding, gap, flex;
     uint32_t layout, flags;
 } vui_style;
+/* For VUI_DRAW_TEXT, source.x is centered alignment (0/1), source.y is bold (0/1). */
 typedef struct vui_command {
     uint32_t type;
     vui_rect rect, clip, source;

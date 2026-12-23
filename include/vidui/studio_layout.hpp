@@ -16,8 +16,12 @@ struct Layout {
     float timeline_x() const {return rail+track;}
     float timeline_w() const {return w-timeline_x();}
     float time_end() const {return w-12;}
-    float tab_w() const {return w<1150?90:104;}
-    float tab_x(int i) const {return rail+8+i*(tab_w()+4);}
+    float tab_w() const {return w<1250?88:94;}
+    float tab_x(int i) const {return rail+12+i*(tab_w()+6);}
+    float export_x() const {return w-208;}
+    float project_x() const {return w*.5f-100;}
+    float project_w() const {return 200;}
+    float rail_y(int i) const {return top()+9+i*54;}
     float controls_x() const {return viewer_x()+viewer_w()/2-54;}
     static Layout make(float width,float height){
         Layout a;

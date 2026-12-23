@@ -32,6 +32,10 @@ int main(){
     auto compact_id=a->add(c,0,&compact);CHECK(compact_id);CHECK(a->text(c,compact_id,"Clip name")==VUI_OK);CHECK(a->build(c)==VUI_OK);
     bool found=false;for(size_t i=0;i<a->command_count(c);++i){vui_command cmd{};CHECK(a->command(c,i,&cmd)==VUI_OK);if(cmd.type==VUI_DRAW_TEXT){found=true;CHECK(cmd.rect.h>=14.f);}}
     CHECK(found);
+    compact.flags|=VUI_TEXT_CENTER|VUI_TEXT_BOLD;
+    CHECK(a->style(c,compact_id,&compact)==VUI_OK);CHECK(a->build(c)==VUI_OK);
+    found=false;for(size_t i=0;i<a->command_count(c);++i){vui_command cmd{};CHECK(a->command(c,i,&cmd)==VUI_OK);if(cmd.type==VUI_DRAW_TEXT){found=true;CHECK(cmd.source.x==1&&cmd.source.y==1);}}
+    CHECK(found);
     size_t before=a->command_count(c);a->event(c,VUI_EVENT_DOWN,4,4);CHECK(a->build(c)==VUI_OK);CHECK(a->command_count(c)==before);
     a->event(c,VUI_EVENT_TAB,0,0);CHECK(a->build(c)==VUI_OK);CHECK(a->command_count(c)==before+1);
     for(uint32_t icon=1;icon<VUI_ICON_COUNT;++icon){CHECK(!vidui::icon_path(icon).empty());for(auto pt:vidui::icon_path(icon))CHECK((pt.x==-1&&pt.y==-1)||(pt.x>=0&&pt.x<=20&&pt.y>=0&&pt.y<=20));}
@@ -50,6 +54,8 @@ int main(){
         CHECK(l.viewer_w()>500&&l.split()>l.top()+280);
         CHECK(l.timeline_x()>l.rail&&l.time_end()>l.timeline_x());
         CHECK(l.tab_x(5)+l.tab_w()<l.w-149);
+        CHECK(l.project_x()>=365&&l.project_x()+l.project_w()<l.export_x()-116);
+        CHECK(l.rail_y(4)+46<l.bottom()-42);
         CHECK(l.controls_x()>=l.viewer_x()+123&&l.controls_x()+108<=l.w-l.right-84);
         auto mapped=l.legacy({60,95,1540,780});
         CHECK(std::abs(mapped.x-l.rail)<.01f&&std::abs(mapped.y-l.top())<.01f);

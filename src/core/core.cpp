@@ -27,7 +27,7 @@ void paint(vui_context& c,Visit v,std::vector<Visit>& work){
             const float px=std::min(n.style.padding,std::max(0.f,(r.w-1.f)*.5f));
             // Compact labels retain enough vertical room for the glyph line.
             const float py=std::min(n.style.padding,std::max(0.f,(r.h-font*1.4f)*.5f));
-            emit(c,VUI_DRAW_TEXT,{r.x+px,r.y+py,std::max(0.f,r.w-2*px),std::max(0.f,r.h-2*py)},intersect(r,v.clip),n.style.foreground,font,n.text.c_str());
+            emit(c,VUI_DRAW_TEXT,{r.x+px,r.y+py,std::max(0.f,r.w-2*px),std::max(0.f,r.h-2*py)},intersect(r,v.clip),n.style.foreground,font,n.text.c_str(),{(n.style.flags&VUI_TEXT_CENTER)?1.f:0.f,(n.style.flags&VUI_TEXT_BOLD)?1.f:0.f,0,0});
         }
         float b=std::min(n.style.border_width,std::min(r.w,r.h)/2);
         if(b>0){auto col=n.style.border;emit(c,0,{r.x,r.y,r.w,b},v.clip,col);emit(c,0,{r.x,r.y+r.h-b,r.w,b},v.clip,col);emit(c,0,{r.x,r.y+b,b,std::max(0.f,r.h-2*b)},v.clip,col);emit(c,0,{r.x+r.w-b,r.y+b,b,std::max(0.f,r.h-2*b)},v.clip,col);}

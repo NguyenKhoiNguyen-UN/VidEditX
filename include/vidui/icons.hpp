@@ -5,7 +5,7 @@ namespace vidui {
 // Each icon uses a 20x20 vector coordinate system. {-1,-1} lifts the pen;
 // continuous points form open/closed polylines. No font or image dependency.
 struct IconPoint { float x,y; };
-inline constexpr IconPoint logo[]={{2,3},{6,3},{11,14},{15,3},{19,3},{12,18},{8,18},{2,3},{-1,-1},{14,13},{19,18},{14,18}};
+inline constexpr IconPoint logo[]={{0,3},{5,3},{9.45f,11.33f},{13.89f,3},{18.89f,3},{11.67f,16.33f},{6.67f,16.33f},{-1,-1},{12.22f,16.33f},{15.56f,9.67f},{20,16.33f}};
 inline constexpr IconPoint home[]={{1,10},{10,2},{19,10},{-1,-1},{3,8},{3,18},{8,18},{8,12},{12,12},{12,18},{17,18},{17,8}};
 inline constexpr IconPoint media[]={{2,3},{18,3},{18,17},{2,17},{2,3},{-1,-1},{2,13},{7,8},{11,13},{14,10},{18,15},{-1,-1},{14,6},{16,6}};
 inline constexpr IconPoint edit[]={{2,3},{18,3},{18,17},{2,17},{2,3},{-1,-1},{2,8},{18,8},{-1,-1},{2,12},{18,12},{-1,-1},{8,3},{8,17}};

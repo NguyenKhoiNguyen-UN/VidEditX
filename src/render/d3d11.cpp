@@ -82,11 +82,12 @@ struct vui_renderer {
     }
     void begin2d(){flush();if(!drawing2d){ctx->OMSetRenderTargets(0,nullptr,nullptr);d2->BeginDraw();drawing2d=true;}}
     IDWriteTextLayout* layout(const vui_command& c){
-        auto str=wide(c.text);int k=std::clamp(static_cast<int>(c.font_size*8+.5f),8,1024);
-        std::wstring key=std::to_wstring(k)+L":"+std::to_wstring(c.rect.w)+L":"+std::to_wstring(c.rect.h)+L":"+str;
+        auto str=wide(c.text);const bool centered=c.source.x!=0,bold=c.source.y!=0;int k=std::clamp(static_cast<int>(c.font_size*8+.5f),8,1024);
+        const int format_key=k*4+(centered?1:0)+(bold?2:0);
+        std::wstring key=std::to_wstring(format_key)+L":"+std::to_wstring(c.rect.w)+L":"+std::to_wstring(c.rect.h)+L":"+str;
         auto it=layouts.find(key);if(it!=layouts.end())return it->second.Get();
         if(layouts.size()>=512)layouts.clear();
-        auto& f=formats[k];if(!f){check(dw->CreateTextFormat(L"Segoe UI",nullptr,DWRITE_FONT_WEIGHT_NORMAL,DWRITE_FONT_STYLE_NORMAL,DWRITE_FONT_STRETCH_NORMAL,k/8.f,L"en-US",&f));f->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);f->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);}
+        auto& f=formats[format_key];if(!f){check(dw->CreateTextFormat(L"Segoe UI",nullptr,bold?DWRITE_FONT_WEIGHT_SEMI_BOLD:DWRITE_FONT_WEIGHT_NORMAL,DWRITE_FONT_STYLE_NORMAL,DWRITE_FONT_STRETCH_NORMAL,k/8.f,L"en-US",&f));f->SetWordWrapping(DWRITE_WORD_WRAPPING_NO_WRAP);f->SetParagraphAlignment(DWRITE_PARAGRAPH_ALIGNMENT_CENTER);f->SetTextAlignment(centered?DWRITE_TEXT_ALIGNMENT_CENTER:DWRITE_TEXT_ALIGNMENT_LEADING);}
         ComPtr<IDWriteTextLayout> l;check(dw->CreateTextLayout(str.c_str(),static_cast<UINT32>(str.size()),f.Get(),std::max(1.f,c.rect.w),std::max(1.f,c.rect.h),&l));auto ptr=l.Get();layouts.emplace(std::move(key),std::move(l));return ptr;
     }
     ID2D1Bitmap1* bitmap(const char* file){
@@ -103,13 +104,13 @@ struct vui_renderer {
         auto& result=icon_cache[id];if(result)return result.Get();
         auto path=vidui::icon_path(id);if(path.empty())return nullptr;
         ComPtr<ID2D1PathGeometry> geometry;check(static_cast<ID2D1Factory*>(d2factory.Get())->CreatePathGeometry(&geometry));
-        ComPtr<ID2D1GeometrySink> sink;check(geometry->Open(&sink));bool in_figure=false;
+        ComPtr<ID2D1GeometrySink> sink;check(geometry->Open(&sink));bool in_figure=false;const bool filled=id==VUI_ICON_LOGO;
         for(auto point:path){
-            if(point.x<0){if(in_figure)sink->EndFigure(D2D1_FIGURE_END_OPEN);in_figure=false;continue;}
+            if(point.x<0){if(in_figure)sink->EndFigure(filled?D2D1_FIGURE_END_CLOSED:D2D1_FIGURE_END_OPEN);in_figure=false;continue;}
             auto p=D2D1::Point2F(point.x,point.y);
-            if(!in_figure){sink->BeginFigure(p,D2D1_FIGURE_BEGIN_HOLLOW);in_figure=true;}else sink->AddLine(p);
+            if(!in_figure){sink->BeginFigure(p,filled?D2D1_FIGURE_BEGIN_FILLED:D2D1_FIGURE_BEGIN_HOLLOW);in_figure=true;}else sink->AddLine(p);
         }
-        if(in_figure)sink->EndFigure(D2D1_FIGURE_END_OPEN);check(sink->Close());
+        if(in_figure)sink->EndFigure(filled?D2D1_FIGURE_END_CLOSED:D2D1_FIGURE_END_OPEN);check(sink->Close());
         result=std::move(geometry);return result.Get();
     }
     void draw_icon(const vui_command& c){
@@ -118,7 +119,7 @@ struct vui_renderer {
         D2D1_MATRIX_3X2_F previous{};d2->GetTransform(&previous);
         auto transform=D2D1::Matrix3x2F::Scale(factor,factor)*
             D2D1::Matrix3x2F::Translation(c.rect.x+(c.rect.w-size)*.5f,c.rect.y+(c.rect.h-size)*.5f);
-        d2->SetTransform(transform);brush->SetColor(dc(c.color));d2->DrawGeometry(geometry,brush.Get(),1.5f);d2->SetTransform(previous);
+        d2->SetTransform(transform);brush->SetColor(dc(c.color));if(static_cast<uint32_t>(c.source.x)==VUI_ICON_LOGO)d2->FillGeometry(geometry,brush.Get());else d2->DrawGeometry(geometry,brush.Get(),1.5f);d2->SetTransform(previous);
     }
     void frame(vui_context* scene){
         check(build_scene(scene)==VUI_OK?S_OK:E_FAIL);float clear[]={.06f,.067f,.08f,1};ctx->ClearRenderTargetView(rtv.Get(),clear);
